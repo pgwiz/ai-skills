@@ -7,7 +7,10 @@ description: Compacts the ongoing coding session, conversational state, AST code
 
 Turns an interactive coding session into durable, structured repository memory instead of ephemeral chat buffer or raw diff dumps. Produces and maintains deterministic files in a `dev_md_guides/` folder at the project root:
 
-- **`dev_com_agent.md`** — universal root entry point and context router directing agents to `agent.md` and establishing inviolable ground rules (at project root)
+- **`whereami.md`** — live cross-agent handoff GPS at project root showing where we are now, memory directory map, exact next steps, and detailed current-session progress/files changed (unbounded; no raw diffs/commands; gitignored by default)
+- **`.whereami/whereami_history.md`** — archive of completed sessions rotated out of `whereami.md` with per-session summaries, files changed, and gotcha/ADR links (gitignored by default)
+- **Cross-Agent Entry Routers** (`AGENTS.md`, `GEMINI.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, Cursor/Windsurf/Cline rules) — thin symlink-like managed blocks (`<!-- WHEREAMI:START -->...<!-- WHEREAMI:END -->`) pointing any jumped-to agent directly to `whereami.md`
+- **`dev_com_agent.md`** — universal root entry point and context router directing agents to `whereami.md`, `agent.md`, and establishing inviolable ground rules (at project root)
 - **`dev_md_guides/agent.md`** — executive master summary table, progressive disclosure router, and structural inventory of all living guides
 - **`dev_md_guides/branch.md`** — active branch worktree, upstream tracking, divergence, and uncommitted diffs (overwritten each run)
 - **`dev_md_guides/features.md`** — specification-driven development (SDD) status matrix (surgically patched)
@@ -66,8 +69,11 @@ Do **NOT** trigger for trivial one-off edits (e.g., fixing a typo, renaming a si
 Execute the deterministic extraction engine against the project root:
 
 ```bash
-# Cross-platform Python extraction (recommended)
+# Cross-platform Python extraction (seeds missing files, skips existing files for agent updates)
 python dev-md-compactor/scripts/run_compactor.py
+
+# Explicitly refresh auto-derived files (branch.md, structure.md, changelog.md, agent.md inventory, router blocks)
+python dev-md-compactor/scripts/run_compactor.py --refresh --agents all
 
 # Alternatively, in shell environments:
 bash dev-md-compactor/scripts/gather_context.sh .
@@ -80,11 +86,11 @@ This inspects:
 - Directory topography and inter-module import dependencies.
 - Project manifest files (`pyproject.toml`, `package.json`, `Cargo.toml`, `go.mod`, etc.).
 - Active directory catalog (`directory.md` / `directory.md.sample`).
-- Credential leak detection across git-tracked living guides.
+- Credential leak detection across git-tracked living guides and `whereami.md` / `.whereami/`.
 
-If `dev_md_guides/` does not exist yet at the project root:
-- The script automatically seeds all files from `dev-md-compactor/templates/` (including `dev_com_agent.md`, `agent.md`, `gotchas.md`, `flow.md`, `playbook.md`, and `solution.md`).
-- If running manually, copy all templates from `templates/` to `dev_md_guides/`.
+By default, `run_compactor.py` **skips existing files** (never cleaning or overwriting existing `dev_md_guides/*`, `whereami.md`, or `.whereami/whereami_history.md`) and outputs the ground-truth report so the agent updates them qualitatively. If `dev_md_guides/`, `whereami.md`, or `.whereami/` do not exist yet at the project root:
+- The script automatically seeds missing files from `dev-md-compactor/templates/` and syncs universal/detected cross-agent routers (`--agents auto|all|none`).
+- If running manually, copy missing templates from `templates/` to `dev_md_guides/` (and `whereami.md` / `.whereami/whereami_history.md`).
 
 If `dev_md_guides/` already exists:
 - Read `agent.md` first, then inspect targeted guide files before making changes. Never blind-overwrite.
@@ -122,7 +128,9 @@ Follow `references/update-rules.md` and `references/file-formats.md` strictly:
 
 | File | Operation | Size Cap | Target Content |
 |---|---|---|---|
-| `dev_com_agent.md` | **Seed + Router Sync** | ~50 lines | Universal root router directing agents to `agent.md` and core invariants. |
+| `whereami.md` | **Update in-place + Rotate** | Unbounded | Current position, directory map, exact next steps, detailed active session (files changed, gotchas checkpoint; NO raw diffs/commands). Gitignored by default. |
+| `.whereami/whereami_history.md` | **Prepend on session rotation** | Unbounded | Completed past sessions moved from `whereami.md` with files changed and gotcha/ADR links (NO raw diffs/commands). Gitignored by default. |
+| `dev_com_agent.md` | **Seed + Router Sync** | ~50 lines | Universal root router directing agents to `whereami.md`, `agent.md`, and core invariants. |
 | `dev_md_guides/agent.md` | **Surgical / Auto-Sync** | ~180 lines | Master summary table, dynamic topic index, and auto-generated file inventory. |
 | `dev_md_guides/structure.md` | **Regenerate fully** | ~150 lines | Folder purpose, key entry points, architectural boundaries, and discovered dependency links. |
 | `dev_md_guides/features.md` | **Surgical Patch** | ~250 lines | Keep status current (Done / In Progress / Planned / Removed). Never delete an unmentioned feature row. |
@@ -148,7 +156,8 @@ Follow `references/update-rules.md` and `references/file-formats.md` strictly:
 - Ensure decision entries in `changelog.md` reference corresponding ADR entries in `memory.md` rather than duplicating long rationale.
 - Ensure failure resolutions in `changelog.md` point to entries in `gotchas.md` and verified resolutions in `solution.md`.
 - Ensure markdown guides reference services and directories via `directory.md` instead of hardcoding raw paths, IPs, or ports.
-- Verify that `dev_md_guides/directory.md`, `dev_md_guides/credentials.md`, and any `local.*.md` files are ignored in `.gitignore`, and only `*.sample` files are tracked.
+- Ensure `whereami.md` has updated Current Position, Resume Next, Files Changed, and completed Gotchas Checkpoint (with zero raw diffs, zero command dumps, and zero secrets).
+- Verify that `dev_md_guides/directory.md`, `dev_md_guides/credentials.md`, `whereami.md`, `.whereami/`, and any `local.*.md` files are ignored in `.gitignore`, and only `*.sample` files are tracked (unless the user explicitly confirms committing `whereami.md` after a clean secret scan).
 - Run the credential leak scanner to verify zero unredacted secrets exist in tracked files.
 - Validate that all markdown headers adhere to `references/file-formats.md`.
 - Ensure line count limits are respected.

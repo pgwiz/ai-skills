@@ -9,6 +9,8 @@
 
 | Guide File | Category | Executive Summary | Target Line Budget |
 |---|---|---|---|
+| [`../whereami.md`](../whereami.md) | Live Handoff GPS | Current position, exact next steps, directory map, and detailed active session (unbounded; no raw diffs/commands). Gitignored by default. | Unbounded |
+| [`../.whereami/whereami_history.md`](../.whereami/whereami_history.md) | Session History | Past completed sessions rotated from `whereami.md` with files changed and gotcha/ADR links. Gitignored by default. | Unbounded |
 | [`branch.md`](branch.md) | Branch & Worktree | Ephemeral state of active Git branch, HEAD commit hash, upstream tracking divergence, and uncommitted diff surfaces. | ~40 lines |
 | [`features.md`](features.md) | Feature Progress | Spec-Driven Development (SDD) matrix tracking features through Done, In Progress, Planned, and Removed states. | ~250 lines |
 | [`structure.md`](structure.md) | Architecture & AST | Codebase topography, folder roles, main entry points, discovered module dependencies, and architectural boundary rules. | ~150 lines |

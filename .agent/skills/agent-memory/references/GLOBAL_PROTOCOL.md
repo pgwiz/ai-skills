@@ -40,6 +40,7 @@ He is experienced. Do not over-explain. Do not pad responses. Be direct and prec
 Every session, before touching any file, you MUST:
 
 ```
+0. Read whereami.md and .whereami/whereami_history.md (if present — live handoff GPS & past sessions)
 1. Read .agent/MEMORY.md
 2. Read .agent/CODEBASE.md
 3. Read .agent/CURRENT_TASK.md
@@ -131,10 +132,12 @@ After every task is done, in this exact order:
 ```
 1. Patch .agent/CODEBASE.md — only lines that reflect structural changes
 2. Patch .agent/MEMORY.md — only if a new pattern/decision was established
-3. Append one line to .agent/DONE.md:
+3. Update .agent/WARNINGS.md (or dev_md_guides/gotchas.md) if any errors/quirks occurred
+4. Update whereami.md (current position, files changed, next steps — NO raw diffs or command dumps) and rotate finished session to .whereami/whereami_history.md when starting a new unrelated task
+5. Append one line to .agent/DONE.md:
    [YYYY-MM-DD] <task summary in one line>
-4. Write .agent/CURRENT_TASK.md → set to "IDLE"
-5. Report: what was done, what files changed, what to test
+6. Write .agent/CURRENT_TASK.md → set to "IDLE"
+7. Report: what was done, what files changed, what to test
 ```
 
 Do NOT summarize what you're about to do. Just do it.

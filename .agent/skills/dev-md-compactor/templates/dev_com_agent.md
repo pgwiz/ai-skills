@@ -7,8 +7,12 @@
 
 ## 1. Master Context Router
 
+0. **Step 0: Check Live Handoff & Past Trail (If Present)**
+   - Read [`whereami.md`](whereami.md) first for current position, active goal, exact next steps, and detailed current session file changes.
+   - Read [`.whereami/whereami_history.md`](.whereami/whereami_history.md) for past completed sessions rotated from `whereami.md`.
+
 1. **Step 1: Read the Master Index**
-   - Read [`dev_md_guides/agent.md`](dev_md_guides/agent.md) first to discover all active guides and their summaries.
+   - Read [`dev_md_guides/agent.md`](dev_md_guides/agent.md) to discover all active guides and their summaries.
 
 2. **Step 2: Read Targeted Guides Based on Your Current Task**
    - **Branch / Worktree State**: [`dev_md_guides/branch.md`](dev_md_guides/branch.md)
@@ -33,4 +37,5 @@
 3. **Local Sensitive Overrides Protocol (`local.<filename>.md` / `*.local.md`)**: Any machine-specific or sensitive notes (e.g. `local.agent.md`, `dev_md_guides/local.agent.md`) are strictly gitignored by default and must never be pushed to version control.
 4. **Proactive Context Compaction Triggers**: Automatically trigger compaction at task completion boundaries.
 5. **Strict Grounding & Anti-Hallucination Audit Protocol**: When auditing or exploring code, report ONLY what ACTUALLY exists on disk today. Never assume framework defaults. If an element cannot be found, explicitly state "NOT FOUND" instead of guessing. For every claim, cite the exact file path and function/route name (`path/to/file.ext#symbol`). Perform audits in read-only mode.
+6. **Live Handoff & Secret Safety (`whereami.md` / `.whereami/`)**: Update `whereami.md` (and rotate finished sessions to `.whereami/whereami_history.md`) with files changed and gotcha links — no raw diffs or command dumps. Both are gitignored by default and must pass secret scanning + explicit user confirmation before any commit.
 

@@ -33,3 +33,11 @@ This project uses the **dev-md-compactor** skill (`dev-md-compactor/SKILL.md` or
 - **Sensitive Local Overrides**: Never commit private notes, sensitive environment configurations, or confidential team secrets. Use `local.<filename>.md` (e.g. `local.agent.md`), which are automatically gitignored.
 - **Mandatory Agent Warning Protocol**: If the user ever specifies or instructs committing credentials or `credentials.md`, the agent MUST NOT proceed without first issuing an explicit, high-visibility security warning detailing the severe risks of secret exposure and requiring explicit user confirmation.
 - **Strict Anti-Hallucination Audit Protocol**: When auditing, reporting on, or exploring codebases, report ONLY what ACTUALLY exists on disk today. Never assume or infer framework defaults. If code, routes, or configurations cannot be found, explicitly state "NOT FOUND" instead of guessing. For every claim, cite the exact relative file path and function/symbol/route name. Perform audits in read-only mode.
+
+<!-- WHEREAMI:START -->
+## Live Agent Handoff & Context Continuity (`whereami.md`)
+- **Jump-In First Read**: Before touching any code, read [`whereami.md`](whereami.md) for current position, active task, exact next steps, and detailed current-session files changed.
+- **Past Sessions**: Read [`.whereami/whereami_history.md`](.whereami/whereami_history.md) to review completed prior sessions.
+- **Project Rules & Guides**: Follow [`dev_com_agent.md`](dev_com_agent.md) / [`dev_md_guides/agent.md`](dev_md_guides/agent.md) (and `.agent/MEMORY.md` if present).
+- **Update Discipline**: Do NOT put raw diffs or command dumps in `whereami.md`; record errors/fixes in `dev_md_guides/gotchas.md` (or `.agent/WARNINGS.md`). Both `whereami.md` and `.whereami/` are gitignored by default — commit only after secret scanning and explicit user confirmation.
+<!-- WHEREAMI:END -->

@@ -61,15 +61,15 @@ ls app/Models/ 2>/dev/null
 cat */apps.py 2>/dev/null | grep "name ="
 ```
 
-### STEP 2 — Create `.agent/` directory
+## STEP 2 — Create `.agent/` and `.whereami/` directories
 
 ```bash
-mkdir -p .agent
+mkdir -p .agent .whereami
 ```
 
-### STEP 3 — Generate each file using the templates below
+### STEP 3 — Generate each file using the templates below (skip existing files)
 
-Fill in `[PLACEHOLDER]` values from your scan in STEP 1.
+Fill in `[PLACEHOLDER]` values from your scan in STEP 1. Never overwrite existing files — only seed missing ones. Also seed `whereami.md`, `.whereami/whereami_history.md`, and universal `AGENTS.md` (plus detected agent routers like `GEMINI.md`, `CLAUDE.md`, `.github/copilot-instructions.md` using a `<!-- WHEREAMI:START -->...<!-- WHEREAMI:END -->` block without altering existing rules).
 
 ---
 
@@ -225,15 +225,16 @@ Notes:
 
 ---
 
-## STEP 4 — Add `.agent/` to `.gitignore`
+## STEP 4 — Add `.agent/`, `whereami.md`, and `.whereami/` to `.gitignore`
 
 ```bash
 echo ".agent/" >> .gitignore
+echo "/whereami.md" >> .gitignore
+echo "/.whereami/" >> .gitignore
 ```
 
-> **Why gitignore?** Agent memory is local dev context — not deployment config.
-> It should NOT be committed. Each developer/agent maintains their own.
-> Exception: if {AGENT_USER} explicitly wants to commit it, remove from gitignore.
+> **Why gitignore?** Agent memory and WIP handoffs are local dev context — not deployment config.
+> They should NOT be committed by default. Never commit `whereami.md` or `.whereami/` without scanning for secrets and getting explicit `{AGENT_USER}` confirmation.
 
 ---
 

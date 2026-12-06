@@ -17,3 +17,6 @@ dev_md_guides/credentials.md
 dev_md_guides/local.*.md
 dev_md_guides/*.local.md
 
+# Live cross-agent handoff state & session history (commit only after secret scan + user confirmation)
+/whereami.md
+/.whereami/

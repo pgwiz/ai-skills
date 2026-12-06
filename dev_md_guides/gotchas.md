@@ -53,3 +53,10 @@ _Maintained by the dev-md-compactor Conversational Reflection Protocol._
 - **Exact Fix**: Enforced pure ASCII markers (e.g. `+`, `*`, `[OK]`) across all `.ps1` and `.sh` installer scripts and added automated test assertion in `tests/test_compactor.py` (`test_installer_files_exist_and_pure_ascii`).
 - **Mechanics ("Why the fix worked")**: Pure 7-bit ASCII is identical across UTF-8, Windows-1252, and ISO-8859-1, guaranteeing zero encoding misinterpretations regardless of whether PowerShell 5.1, pwsh 7+, or POSIX sh executes the file.
 
+### GOTCHA-007: `check_credentials_security()` False Alert on Tracked `templates/local.agent.md`
+- **Severity**: Minor Quirk
+- **Trigger / Symptom**: Running `run_compactor.py` inside the `ai-skills` repo itself flagged `dev-md-compactor/templates/local.agent.md` as a tracked local sensitive override.
+- **Root Cause ("Why it failed")**: `check_credentials_security()` excluded `templates/` for `credentials.md`, but its `git ls-files *local*.md` loop did not exclude `templates/`, causing the sanitized template file to match `/local.`.
+- **Exact Fix**: Added `"templates/" not in tl` guard to the `tracked_locals` check in `dev-md-compactor/scripts/run_compactor.py#check_credentials_security`.
+- **Mechanics ("Why the fix worked")**: Preserves strict detection for real `local.*.md` overrides while ignoring sanitized skill templates under `templates/`.
+

@@ -9,6 +9,10 @@
 
 Do **not** read every markdown guide in `dev_md_guides/` at once. Follow **progressive disclosure**:
 
+0. **Step 0: Check Live Handoff & Past Trail (If Present)**
+   - Read [`whereami.md`](whereami.md) first for current position, active goal, exact next steps, and detailed current-session file changes.
+   - Read [`.whereami/whereami_history.md`](.whereami/whereami_history.md) to review completed past sessions.
+
 1. **Step 1: Read the Master Index**
    - Read [`dev_md_guides/agent.md`](dev_md_guides/agent.md) first.
    - It provides an executive summary of all active guide files, line counts, and operational roles so you only load what you need.
@@ -59,6 +63,10 @@ Do **not** read every markdown guide in `dev_md_guides/` at once. Follow **progr
    - **Explicit Negative Evidence ("NOT FOUND")**: If an implementation, route, helper, or configuration cannot be located on disk after searching, explicitly report `"NOT FOUND"` instead of guessing or inventing boilerplate.
    - **Mandatory File & Symbol Citations**: For every claim, capability, or architectural statement, cite the exact relative file path and function/class/route name (`path/to/file.ext#symbol_or_route`).
    - **Read-Only Audit Mode**: In audit or inspection tasks, make zero code modifications, stage no changes, and execute zero mutative commands.
+
+6. **Live Handoff & Secret Safety (`whereami.md` / `.whereami/`)**
+   - Update `whereami.md` with current position, exact next steps, files changed, and gotchas checkpoints (no raw diffs or command dumps), and rotate completed sessions to `.whereami/whereami_history.md`.
+   - `whereami.md` and `.whereami/` are gitignored by default; always pass secret scanning and obtain explicit user confirmation before committing them.
 
 ---
 

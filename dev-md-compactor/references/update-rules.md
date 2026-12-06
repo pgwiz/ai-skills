@@ -249,3 +249,16 @@ Follow these strict semantics on every compaction pass. These rules prevent docu
 4. Prune or merge dynamic guides if the underlying technology is deprecated from the project.
 
 **Size Limit:** ~150 lines per dynamic guide.
+
+---
+
+## `whereami.md` & `.whereami/whereami_history.md` — Live Handoff GPS & Session History
+
+**Principle:** Provide a zero-friction jump-in entry point for any agent (Antigravity, Claude Code, Copilot, Codex, Cursor, Windsurf, Cline) via thin symlink-like router blocks (`<!-- WHEREAMI:START -->...<!-- WHEREAMI:END -->`). `whereami.md` holds **where we are now** and the **detailed active session** (no raw diffs, no command dumps), while `.whereami/whereami_history.md` stores completed past sessions rotated out of `whereami.md`.
+
+**Rules:**
+1. **Unbounded Active Detail**: `whereami.md` has no strict line cap (can grow 999+ lines within an active session) as long as completed sessions rotate into `.whereami/whereami_history.md`.
+2. **No Raw Diffs or Command Dumps**: Record **Files Changed** (`path/to/file#symbol` + summary), progress notes, and next steps. Commands/recipes go to `flow.md`/`playbook.md`; errors/fixes go to `gotchas.md`.
+3. **Gotchas Checkpoint**: Before handing off or rotating a session, check whether any errors/quirks occurred and record them in `dev_md_guides/gotchas.md` (or `.agent/WARNINGS.md`).
+4. **Skip-Existing Compactor Default**: `run_compactor.py` skips existing files by default (seeding missing files only) so agents update living guides qualitatively without script overwrites/cleaning. Pass `--refresh` only when intentional script regeneration is desired.
+5. **Git & Secret Safety**: `whereami.md` and `.whereami/` are gitignored by default. Scan them for secrets before any user-confirmed commit, and never auto-commit without explicit user confirmation.

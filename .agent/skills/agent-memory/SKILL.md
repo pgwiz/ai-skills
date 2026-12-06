@@ -41,6 +41,9 @@ If `AGENT_USER` is missing, empty, or still a copied template value:
 Never default to any hardcoded username.
 
 ## SESSION ENTRY FLOW
+0. Check live handoff (if present):
+   - `whereami.md` (current position, exact next steps, detailed active session & files changed)
+   - `.whereami/whereami_history.md` (past completed sessions — read when resuming or jumping from another agent)
 1. Read:
    - `{AGENT_SYSTEM_PATH}/GLOBAL_PROTOCOL.md`
    - `{AGENT_SYSTEM_PATH}/GLOBAL_WARNINGS.md`
@@ -57,6 +60,14 @@ Never default to any hardcoded username.
    - Active branch
    - Files to touch
    - Files not to touch
+
+## LIVE HANDOFF & CROSS-AGENT CONTINUITY (`whereami.md`)
+- Maintain `whereami.md` at project root as the live GPS and detailed current-session log (can grow as detailed as needed, even 999+ lines).
+- Record **Files Changed** (`path/to/file#symbol`), decisions, and exact next steps — **NO raw diffs and NO terminal command dumps**.
+- Use every handoff/update as a checkpoint to update `.agent/WARNINGS.md` (or `dev_md_guides/gotchas.md`) whenever errors or quirks occurred.
+- Rotate completed sessions out of `whereami.md` into `.whereami/whereami_history.md` (newest first) so any agent jumping in can read past work and continue immediately.
+- Seed/inject the thin `<!-- WHEREAMI:START -->...<!-- WHEREAMI:END -->` pointer block in `AGENTS.md` and detected agent configs (`GEMINI.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, etc.) without overwriting existing rules.
+- `whereami.md` and `.whereami/` are gitignored by default; never commit them without running a secret scan and getting explicit user confirmation.
 
 ## FILE SAFETY RULES
 - Always write full file contents when editing source files.

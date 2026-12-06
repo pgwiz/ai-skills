@@ -88,6 +88,25 @@ for f in package.json pyproject.toml requirements.txt go.mod Cargo.toml \
 done
 
 # ---------------------------------------------------------------------------
+hr "LIVE HANDOFF & CROSS-AGENT ROUTERS (whereami.md / .whereami/)"
+if [ -f "whereami.md" ]; then
+  echo "--- whereami.md ($(wc -l < whereami.md) lines) ---"
+  cat "whereami.md"
+else
+  echo "(whereami.md not found at project root)"
+fi
+if [ -f ".whereami/whereami_history.md" ]; then
+  echo "--- .whereami/whereami_history.md ($(wc -l < .whereami/whereami_history.md) lines) ---"
+else
+  echo "(.whereami/whereami_history.md not found)"
+fi
+for rf in AGENTS.md GEMINI.md CLAUDE.md .github/copilot-instructions.md .cursor/rules/whereami.mdc .windsurfrules .clinerules; do
+  if [ -f "$rf" ]; then
+    echo "--- router present: $rf ---"
+  fi
+done
+
+# ---------------------------------------------------------------------------
 hr "EXISTING dev_md_guides/ FILE SIZES (if present)"
 if [ -f "dev_com_agent.md" ]; then
   echo "--- dev_com_agent.md (root universal router detected: $(wc -l < dev_com_agent.md) lines) ---"

@@ -49,8 +49,73 @@ IGNORED_DIRS = {
     "coverage",
     ".pytest_cache",
     ".mypy_cache",
+    ".whereami",
     "dev_md_guides",
 }
+
+WHEREAMI_START = "<!-- WHEREAMI:START -->"
+WHEREAMI_END = "<!-- WHEREAMI:END -->"
+
+# Supported cross-agent entry router configs pointing any jumped-to agent to whereami.md
+AGENT_ROUTER_SPECS = [
+    {
+        "id": "agents",
+        "path": "AGENTS.md",
+        "title": "Universal Agent Instructions (`AGENTS.md`)",
+        "always": True,
+        "repo_markers": ["AGENTS.md"],
+        "home_markers": [],
+    },
+    {
+        "id": "gemini",
+        "path": "GEMINI.md",
+        "title": "Google Antigravity / Gemini Agent Instructions (`GEMINI.md`)",
+        "always": False,
+        "repo_markers": ["GEMINI.md", ".gemini"],
+        "home_markers": [".gemini"],
+    },
+    {
+        "id": "claude",
+        "path": "CLAUDE.md",
+        "title": "Claude Code Agent Instructions (`CLAUDE.md`)",
+        "always": False,
+        "repo_markers": ["CLAUDE.md", ".claude"],
+        "home_markers": [".claude"],
+    },
+    {
+        "id": "copilot",
+        "path": ".github/copilot-instructions.md",
+        "title": "GitHub Copilot Instructions",
+        "always": False,
+        "repo_markers": [".github/copilot-instructions.md", ".github"],
+        "home_markers": [".copilot"],
+    },
+    {
+        "id": "cursor",
+        "path": ".cursor/rules/whereami.mdc",
+        "title": "Cursor Handoff Rule",
+        "always": False,
+        "repo_markers": [".cursor", ".cursorrules"],
+        "home_markers": [".cursor"],
+        "frontmatter": "---\ndescription: Read whereami.md and .whereami/whereami_history.md first for live session handoff and continuity\nalwaysApply: true\n---\n\n",
+    },
+    {
+        "id": "windsurf",
+        "path": ".windsurfrules",
+        "title": "Windsurf Agent Rules",
+        "always": False,
+        "repo_markers": [".windsurfrules", ".windsurf"],
+        "home_markers": [".codeium/windsurf"],
+    },
+    {
+        "id": "cline",
+        "path": ".clinerules",
+        "title": "Cline Agent Rules",
+        "always": False,
+        "repo_markers": [".clinerules", ".cline"],
+        "home_markers": [".cline"],
+    },
+]
 
 MANIFEST_FILES = [
     "pyproject.toml",
@@ -260,7 +325,7 @@ def check_credentials_security(root_dir: Path, guides_dir: Path) -> dict:
         tracked_locals = run_cmd(["git", "ls-files", "*local*.md"], cwd=root_dir).splitlines()
         for tl in tracked_locals:
             tl = tl.strip()
-            if tl and (tl.startswith("local.") or tl.endswith(".local.md") or "/local." in tl or ".local.md" in tl):
+            if tl and "templates/" not in tl and (tl.startswith("local.") or tl.endswith(".local.md") or "/local." in tl or ".local.md" in tl):
                 is_tracked = True
                 issues.append(f"CRITICAL: Local sensitive override '{tl}' is tracked in git! Run: git rm --cached {tl}")
     except Exception:
@@ -329,6 +394,72 @@ def scan_guides_for_secrets(
             results[item.name] = leaks
 
     return results
+
+
+def scan_whereami_for_secrets(root_dir: Path) -> dict[str, list[dict[str, str | int]]]:
+    """
+    Scans root whereami.md and .whereami/*.md files for accidental secret leaks
+    before the user ever chooses to commit them.
+    """
+    results: dict[str, list[dict[str, str | int]]] = {}
+    targets: list[tuple[str, Path]] = []
+
+    whereami_path = root_dir / "whereami.md"
+    if whereami_path.exists() and whereami_path.is_file():
+        targets.append(("whereami.md", whereami_path))
+
+    whereami_dir = root_dir / ".whereami"
+    if whereami_dir.exists() and whereami_dir.is_dir():
+        for item in sorted(whereami_dir.glob("*.md")):
+            if item.is_file():
+                targets.append((f".whereami/{item.name}", item))
+
+    for label, path in targets:
+        leaks = scan_file_for_secrets(path)
+        if leaks:
+            results[label] = leaks
+
+    return results
+
+
+def check_whereami_security(root_dir: Path) -> dict:
+    """
+    Checks whether whereami.md or .whereami/ files are tracked or staged in git,
+    and verifies whether any secrets were detected before committing.
+    """
+    issues: list[str] = []
+    tracked_or_staged: list[str] = []
+
+    for candidate in ("whereami.md", ".whereami"):
+        res = run_cmd(["git", "ls-files", candidate], cwd=root_dir)
+        if res:
+            tracked_or_staged.extend([line.strip() for line in res.splitlines() if line.strip()])
+
+    status_raw = run_cmd(["git", "status", "--porcelain", "whereami.md", ".whereami"], cwd=root_dir)
+    for line in status_raw.splitlines():
+        if len(line) < 3:
+            continue
+        code = line[:2]
+        path_part = line[2:].strip().replace("\\", "/")
+        if code[0] in ("M", "A", "R", "C"):
+            tracked_or_staged.append(path_part)
+
+    tracked_or_staged = sorted(set(tracked_or_staged))
+    leaks = scan_whereami_for_secrets(root_dir)
+    if leaks and tracked_or_staged:
+        issues.append(
+            f"CRITICAL: Secret leak detected in tracked/staged whereami files ({', '.join(leaks.keys())})!"
+        )
+    elif tracked_or_staged:
+        issues.append(
+            f"NOTICE: whereami handoff files ({', '.join(tracked_or_staged)}) are tracked/staged in Git; ensure user confirmed committing them."
+        )
+
+    return {
+        "tracked_or_staged": tracked_or_staged,
+        "leaks": leaks,
+        "issues": issues,
+    }
 
 
 def generate_credential_commit_warning(target: str = "dev_md_guides/credentials.md") -> str:
@@ -830,6 +961,35 @@ def ensure_local_overrides_gitignored(root_dir: Path, guides_dir: Path) -> None:
         pass
 
 
+def ensure_whereami_gitignored(root_dir: Path) -> None:
+    """Ensures whereami.md and .whereami/ are added to .gitignore by default (commit only after secret check + user confirmation)."""
+    gitignore_path = root_dir / ".gitignore"
+
+    try:
+        content = ""
+        lines = []
+        if gitignore_path.exists():
+            content = gitignore_path.read_text(encoding="utf-8", errors="replace")
+            lines = [line.strip() for line in content.splitlines()]
+        elif not (root_dir / ".git").exists() and not any(root_dir.glob(".git*")):
+            return
+
+        patterns = ["/whereami.md", "/.whereami/"]
+        needed = [
+            p for p in patterns
+            if p not in lines and p.lstrip("/") not in lines and p.rstrip("/") not in lines
+        ]
+        if needed:
+            block = "# Live cross-agent handoff state & session history (commit only after secret scan + user confirmation)\n" + "\n".join(needed) + "\n"
+            if content.strip():
+                new_content = content.rstrip() + "\n\n" + block
+            else:
+                new_content = block
+            gitignore_path.write_text(new_content, encoding="utf-8")
+    except Exception:
+        pass
+
+
 def load_directory_catalog_grouped(guides_dir: Path) -> dict[str, dict[str, str]]:
     """
     Parses key-value mappings from directory.md (or directory.md.sample fallback)
@@ -1206,8 +1366,12 @@ def count_solutions(guides_dir: Path) -> dict[str, int]:
         return {"total": 0, "verified": 0, "iterating": 0, "superseded": 0}
 
 
-def seed_static_templates(guides_dir: Path, templates_dir: Path | None, root_dir: Path | None = None) -> None:
-    """Seeds dev_com_agent.md (root) and living guides in dev_md_guides/ from templates if they do not exist."""
+def seed_static_templates(guides_dir: Path, templates_dir: Path | None, root_dir: Path | None = None) -> tuple[list[str], list[str]]:
+    """Seeds dev_com_agent.md (root) and living guides in dev_md_guides/ from templates if they do not exist.
+    Returns (created, skipped) lists of relative file paths."""
+    created: list[str] = []
+    skipped: list[str] = []
+
     # Infer root_dir if not explicitly passed
     if root_dir is None:
         root_dir = guides_dir.parent if guides_dir.parent != guides_dir else guides_dir
@@ -1223,8 +1387,9 @@ def seed_static_templates(guides_dir: Path, templates_dir: Path | None, root_dir
                 root_agent_path.write_text(
                     "# Universal Agent Entry Point & Context Router (`dev_com_agent.md`)\n\n"
                     "> **Single Source of Agent Entry & Context Routing**\n"
-                    "> Follow progressive disclosure: read `dev_md_guides/agent.md` first.\n\n"
+                    "> Follow progressive disclosure: check `whereami.md` (if present), then read `dev_md_guides/agent.md`.\n\n"
                     "## 1. Master Context Router\n"
+                    "0. **Step 0: Check Live Handoff & Past Trail (If Present)**: [`whereami.md`](whereami.md) and [`.whereami/whereami_history.md`](.whereami/whereami_history.md)\n"
                     "1. **Step 1: Read Master Index**: [`dev_md_guides/agent.md`](dev_md_guides/agent.md)\n"
                     "2. **Step 2: Read Targeted Guides**: `branch.md`, `features.md`, `structure.md`, `memory.md`, `gotchas.md`, `flow.md`, `playbook.md`, `solution.md`\n\n"
                     "## 2. Inviolable Core Ground Rules\n"
@@ -1232,9 +1397,21 @@ def seed_static_templates(guides_dir: Path, templates_dir: Path | None, root_dir
                     "2. **Zero Credential Exposure**: Real secrets in `dev_md_guides/credentials.md` (gitignored). Never commit secrets.\n"
                     "3. **Local Sensitive Overrides Protocol (`local.<filename>.md`)**: Machine-specific and private notes are strictly gitignored.\n"
                     "4. **Proactive Context Compaction Triggers**: Automatically compact at task completion boundaries.\n"
-                    "5. **Strict Grounding & Anti-Hallucination Protocol**: Report ONLY verified code on disk; state 'NOT FOUND' instead of guessing; cite file paths and symbol names.\n",
+                    "5. **Strict Grounding & Anti-Hallucination Protocol**: Report ONLY verified code on disk; state 'NOT FOUND' instead of guessing; cite file paths and symbol names.\n"
+                    "6. **Live Handoff & Secret Safety (`whereami.md` / `.whereami/`)**: No raw diffs or command dumps; gitignored by default and secret-scanned before any user-confirmed commit.\n",
                     encoding="utf-8",
                 )
+            created.append("dev_com_agent.md")
+        else:
+            skipped.append("dev_com_agent.md")
+
+    # Track seeded vs existing guides inside guides_dir
+    guide_targets = [
+        "agent.md", "gotchas.md", "flow.md", "playbook.md", "solution.md",
+        "features.md", "memory.md", "directory.md.sample", "directory.md",
+        "credentials.md.sample", "credentials.md",
+    ]
+    pre_existing = {name for name in guide_targets if (guides_dir / name).exists()}
 
     # 1. Seed dev_md_guides/agent.md
     agent_path = guides_dir / "agent.md"
@@ -1250,6 +1427,8 @@ def seed_static_templates(guides_dir: Path, templates_dir: Path | None, root_dir
                 "## 1. Executive Summary Table\n\n"
                 "| Guide File | Category | Executive Summary | Target Line Budget |\n"
                 "|---|---|---|---|\n"
+                "| [`../whereami.md`](../whereami.md) | Live Handoff GPS | Current position, exact next steps, directory map, and detailed active session (unbounded; no raw diffs/commands). | Unbounded |\n"
+                "| [`../.whereami/whereami_history.md`](../.whereami/whereami_history.md) | Session History | Past completed sessions rotated from `whereami.md` with files changed and gotcha/ADR links. | Unbounded |\n"
                 "| [`branch.md`](branch.md) | Branch & Worktree | Ephemeral state of active Git branch, HEAD commit hash, and uncommitted diffs. | ~40 lines |\n"
                 "| [`features.md`](features.md) | Feature Progress | Spec-Driven Development (SDD) matrix tracking features. | ~250 lines |\n"
                 "| [`structure.md`](structure.md) | Architecture & AST | Codebase topography, folder roles, entry points, and module dependency graph. | ~150 lines |\n"
@@ -1481,6 +1660,154 @@ def seed_static_templates(guides_dir: Path, templates_dir: Path | None, root_dir
         ensure_credentials_gitignored(root_dir, guides_dir)
         ensure_local_overrides_gitignored(root_dir, guides_dir)
 
+    for name in guide_targets:
+        rel_name = f"{guides_dir.name}/{name}"
+        if name in pre_existing:
+            skipped.append(rel_name)
+        elif (guides_dir / name).exists():
+            created.append(rel_name)
+
+    return created, skipped
+
+
+def seed_whereami_files(root_dir: Path, templates_dir: Path | None = None) -> tuple[list[str], list[str]]:
+    """Seeds root whereami.md and .whereami/whereami_history.md if missing; never overwrites existing files."""
+    created: list[str] = []
+    skipped: list[str] = []
+
+    whereami_path = root_dir / "whereami.md"
+    if not whereami_path.exists():
+        tpl = templates_dir / "whereami.md" if templates_dir else None
+        if tpl and tpl.exists():
+            whereami_path.write_text(tpl.read_text(encoding="utf-8"), encoding="utf-8")
+        else:
+            whereami_path.write_text(
+                "# Where Am I? — Live Agent Handoff & Session GPS (`whereami.md`)\n\n"
+                "> Read this file first when starting or resuming work from another agent/session.\n"
+                "> Keep this file focused on **where we are now** and the **detailed current session** (no raw diffs or command dumps).\n\n"
+                "## 1. Current Position (Where We Are Now)\n"
+                "- **Active Branch**: `main`\n"
+                "- **Current Goal / Task**: *(describe active task)*\n"
+                "- **Status**: `In Progress`\n"
+                "- **Resume Next (Exact Next Step)**:\n  1. *(next concrete step)*\n\n"
+                "## 2. Memory & Directory Structure Map\n"
+                "- `whereami.md` — current position & detailed active session\n"
+                "- `.whereami/whereami_history.md` — past completed sessions with files changed\n"
+                "- `dev_com_agent.md` / `dev_md_guides/` — living documentation (`agent.md`, `gotchas.md`, `memory.md`, `solution.md`, `playbook.md`, `flow.md`, `branch.md`, `structure.md`, `changelog.md`)\n"
+                "- `.agent/` — quick-session memory (`MEMORY.md`, `CODEBASE.md`, `CURRENT_TASK.md`, `DONE.md`, `WARNINGS.md`)\n\n"
+                "## 3. Detailed Current Session\n"
+                "### Session Timeline & Key Notes\n- *(progress notes)*\n\n"
+                "### Files Changed This Session\n- *(none yet)*\n\n"
+                "### Gotchas Checkpoint (Update Before Handoff)\n"
+                "- [ ] Log any errors/quirks in `dev_md_guides/gotchas.md` (or `.agent/WARNINGS.md`) before handoff.\n",
+                encoding="utf-8",
+            )
+        created.append("whereami.md")
+    else:
+        skipped.append("whereami.md")
+
+    whereami_dir = root_dir / ".whereami"
+    whereami_dir.mkdir(parents=True, exist_ok=True)
+    history_path = whereami_dir / "whereami_history.md"
+    if not history_path.exists():
+        tpl_hist = templates_dir / "whereami_history.md" if templates_dir else None
+        if tpl_hist and tpl_hist.exists():
+            history_path.write_text(tpl_hist.read_text(encoding="utf-8"), encoding="utf-8")
+        else:
+            history_path.write_text(
+                "# Session History Archive (`.whereami/whereami_history.md`)\n\n"
+                "> Past completed sessions rotated out of root `whereami.md` (newest first).\n"
+                "> Keep detailed per-session summaries and **Files Changed**; NO raw diffs and NO command dumps.\n\n",
+                encoding="utf-8",
+            )
+        created.append(".whereami/whereami_history.md")
+    else:
+        skipped.append(".whereami/whereami_history.md")
+
+    ensure_whereami_gitignored(root_dir)
+    return created, skipped
+
+
+def build_whereami_router_block() -> str:
+    """Returns the managed symlink-like markdown pointer block for cross-agent entry configs."""
+    return (
+        f"{WHEREAMI_START}\n"
+        "## Live Agent Handoff & Context Continuity (`whereami.md`)\n"
+        "- **Jump-In First Read**: Before touching any code, read [`whereami.md`](whereami.md) for current position, active task, exact next steps, and detailed current-session files changed.\n"
+        "- **Past Sessions**: Read [`.whereami/whereami_history.md`](.whereami/whereami_history.md) to review completed prior sessions.\n"
+        "- **Project Rules & Guides**: Follow [`dev_com_agent.md`](dev_com_agent.md) / [`dev_md_guides/agent.md`](dev_md_guides/agent.md) (and `.agent/MEMORY.md` if present).\n"
+        "- **Update Discipline**: Do NOT put raw diffs or command dumps in `whereami.md`; record errors/fixes in `dev_md_guides/gotchas.md` (or `.agent/WARNINGS.md`). Both `whereami.md` and `.whereami/` are gitignored by default — commit only after secret scanning and explicit user confirmation.\n"
+        f"{WHEREAMI_END}"
+    )
+
+
+def _is_agent_router_detected(spec: dict, root_dir: Path, home_dir: Path) -> bool:
+    """Checks whether a cross-agent router spec is universal or detected in repo/home."""
+    if spec.get("always"):
+        return True
+    for rel in spec.get("repo_markers", []):
+        if (root_dir / rel).exists():
+            return True
+    for rel in spec.get("home_markers", []):
+        if (home_dir / rel).exists():
+            return True
+    return False
+
+
+def sync_agent_routers(
+    root_dir: Path,
+    agents_mode: str = "auto",
+    refresh: bool = False,
+    home_dir: Path | None = None,
+) -> dict[str, list[str]]:
+    """
+    Creates or safely patches cross-agent entry configs (AGENTS.md, GEMINI.md, CLAUDE.md,
+    .github/copilot-instructions.md, Cursor/Windsurf/Cline rules) to point to whereami.md.
+    Never overwrites custom user rules; skips files that already contain the WHEREAMI block unless refresh=True.
+    """
+    results: dict[str, list[str]] = {"created": [], "injected": [], "refreshed": [], "skipped": []}
+    if agents_mode == "none":
+        return results
+
+    resolved_home = home_dir if home_dir is not None else Path.home()
+    router_block = build_whereami_router_block()
+    block_regex = re.compile(
+        re.escape(WHEREAMI_START) + r"[\s\S]*?" + re.escape(WHEREAMI_END),
+        re.MULTILINE,
+    )
+
+    for spec in AGENT_ROUTER_SPECS:
+        if agents_mode != "all" and not _is_agent_router_detected(spec, root_dir, resolved_home):
+            continue
+
+        rel_path = spec["path"]
+        target = root_dir / rel_path
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            prefix = spec.get("frontmatter", "")
+            header = f"# {spec['title']}\n\n" if not prefix else ""
+            target.write_text(f"{prefix}{header}{router_block}\n", encoding="utf-8")
+            results["created"].append(rel_path)
+            continue
+
+        existing = target.read_text(encoding="utf-8", errors="replace")
+        if WHEREAMI_START in existing and WHEREAMI_END in existing:
+            if refresh:
+                updated = block_regex.sub(router_block, existing, count=1)
+                if updated != existing:
+                    target.write_text(updated, encoding="utf-8")
+                    results["refreshed"].append(rel_path)
+                else:
+                    results["skipped"].append(rel_path)
+            else:
+                results["skipped"].append(rel_path)
+        else:
+            sep = "\n\n" if existing.strip() else ""
+            target.write_text(existing.rstrip() + sep + router_block + "\n", encoding="utf-8")
+            results["injected"].append(rel_path)
+
+    return results
+
 
 def print_report(
     git_info: dict,
@@ -1496,6 +1823,7 @@ def print_report(
     workflow_count: int | None = None,
     playbook_count: int | None = None,
     solutions_counts: dict[str, int] | None = None,
+    whereami_status: dict[str, bool] | None = None,
 ) -> None:
     """Prints plain-text context report for agent consumption."""
     print("=== PROJECT GROUND TRUTH REPORT ===")
@@ -1504,6 +1832,10 @@ def print_report(
     print(f"Tracking:      {git_info['tracking']}")
     print(f"Manifests:     {', '.join(manifests) if manifests else 'none'}")
     print(f"Directories:   {len(dir_summary)} modules scanned")
+    if whereami_status is not None:
+        w_state = "active" if whereami_status.get("whereami") else "missing"
+        h_state = "active" if whereami_status.get("history") else "missing"
+        print(f"Live Handoff:  whereami.md={w_state}, .whereami/whereami_history.md={h_state}")
     if guides_inventory:
         print(f"Active Guides: {len(guides_inventory)} living guide files tracked in dev_md_guides/")
         dynamic_topics = [g["filename"] for g in guides_inventory if g.get("category") == "Dynamic Topic"]
@@ -1548,6 +1880,8 @@ def main():
     parser.add_argument("--root", type=str, default=".", help="Root directory of the project (default: .)")
     parser.add_argument("--output", type=str, default="dev_md_guides", help="Target guides directory (default: dev_md_guides)")
     parser.add_argument("--report-only", action="store_true", help="Print ground-truth context report without writing files")
+    parser.add_argument("--refresh", "--force", dest="refresh", action="store_true", help="Regenerate auto-derived files (branch.md, structure.md, changelog.md, agent.md inventory, router blocks) even if they already exist")
+    parser.add_argument("--agents", choices=["auto", "all", "none"], default="auto", help="Cross-agent router sync mode (default: auto)")
     args = parser.parse_args()
 
     root_dir = Path(args.root).resolve()
@@ -1565,8 +1899,9 @@ def main():
     grouped_catalog = load_directory_catalog_grouped(guides_dir)
     cred_catalog = load_credentials_catalog(guides_dir)
 
-    # Credential scanner pass on tracked guides
+    # Credential scanner pass on tracked guides and whereami files
     leaks = scan_guides_for_secrets(guides_dir, root_dir=root_dir)
+    whereami_leaks = scan_whereami_for_secrets(root_dir)
 
     # Discover existing inventory and counts
     guides_inventory = discover_guide_files(guides_dir)
@@ -1574,6 +1909,10 @@ def main():
     workflow_count = count_workflows(guides_dir)
     playbook_count = count_playbooks(guides_dir)
     solutions_counts = count_solutions(guides_dir)
+    whereami_status = {
+        "whereami": (root_dir / "whereami.md").exists(),
+        "history": (root_dir / ".whereami" / "whereami_history.md").exists(),
+    }
 
     if args.report_only:
         print_report(
@@ -1590,16 +1929,51 @@ def main():
             workflow_count=workflow_count,
             playbook_count=playbook_count,
             solutions_counts=solutions_counts,
+            whereami_status=whereami_status,
         )
+        if whereami_leaks:
+            print(f"[SECURITY WARNING] Potential secrets found in whereami files: {', '.join(whereami_leaks.keys())}")
         return
 
-    # Write guides
+    # Write pass (non-destructive by default: skip existing files unless --refresh is specified)
     guides_dir.mkdir(parents=True, exist_ok=True)
-    seed_static_templates(guides_dir, templates_dir, root_dir)
-    write_branch_md(guides_dir, git_info)
-    write_structure_md(guides_dir, dir_summary, imports_map, manifests, catalog=catalog)
-    append_changelog_md(guides_dir, modified_nodes, git_info)
-    update_agent_inventory(guides_dir)
+    created_guides, skipped_guides = seed_static_templates(guides_dir, templates_dir, root_dir)
+    created_whereami, skipped_whereami = seed_whereami_files(root_dir, templates_dir)
+    router_results = sync_agent_routers(root_dir, agents_mode=args.agents, refresh=args.refresh)
+
+    seeded_files = list(created_guides) + list(created_whereami)
+    skipped_files = list(skipped_guides) + list(skipped_whereami)
+    updated_files: list[str] = []
+
+    branch_path = guides_dir / "branch.md"
+    if args.refresh or not branch_path.exists():
+        existed = branch_path.exists()
+        write_branch_md(guides_dir, git_info)
+        (updated_files if existed else seeded_files).append(f"{guides_dir.name}/branch.md")
+    else:
+        skipped_files.append(f"{guides_dir.name}/branch.md")
+
+    structure_path = guides_dir / "structure.md"
+    if args.refresh or not structure_path.exists():
+        existed = structure_path.exists()
+        write_structure_md(guides_dir, dir_summary, imports_map, manifests, catalog=catalog)
+        (updated_files if existed else seeded_files).append(f"{guides_dir.name}/structure.md")
+    else:
+        skipped_files.append(f"{guides_dir.name}/structure.md")
+
+    changelog_path = guides_dir / "changelog.md"
+    if args.refresh or not changelog_path.exists():
+        existed = changelog_path.exists()
+        append_changelog_md(guides_dir, modified_nodes, git_info)
+        (updated_files if existed else seeded_files).append(f"{guides_dir.name}/changelog.md")
+    else:
+        skipped_files.append(f"{guides_dir.name}/changelog.md")
+
+    agent_freshly_seeded = f"{guides_dir.name}/agent.md" in created_guides
+    if args.refresh or agent_freshly_seeded:
+        update_agent_inventory(guides_dir)
+        if args.refresh and not agent_freshly_seeded:
+            updated_files.append(f"{guides_dir.name}/agent.md")
 
     # Post-generation secret scan
     post_leaks = scan_guides_for_secrets(guides_dir, root_dir=root_dir)
@@ -1611,7 +1985,16 @@ def main():
                 print(f"    * [{item['type']}] {item['snippet']}")
         print("  Resolve these unredacted secrets before pushing to version control! Tip: For machine-specific or sensitive notes, move them to 'local.<filename>.md' (e.g. 'dev_md_guides/local.agent.md') which is gitignored by default.")
 
-    # Check credentials exposure and tracking in Git
+    post_whereami_leaks = scan_whereami_for_secrets(root_dir)
+    if post_whereami_leaks:
+        print("[SECURITY WARNING] Potential credential leaks detected in whereami handoff files:")
+        for fname, leak_list in post_whereami_leaks.items():
+            print(f"  - {fname}:")
+            for item in leak_list:
+                print(f"    * [{item['type']}] {item['snippet']}")
+        print("  Remove secrets from whereami.md / .whereami/ before ever committing them.")
+
+    # Check credentials and whereami tracking in Git
     cred_sec = check_credentials_security(root_dir, guides_dir)
     if cred_sec.get("warning"):
         print("\n" + cred_sec["warning"] + "\n")
@@ -1619,7 +2002,41 @@ def main():
         for issue in cred_sec["issues"]:
             print(f"[SECURITY ALERT] {issue}")
 
-    print(f"[COMPACTOR] Successfully synchronized {guides_dir.name}/ (dev_com_agent.md, agent.md, branch.md, structure.md, changelog.md, features.md, memory.md, gotchas.md, flow.md, playbook.md, solution.md, directory.md.sample, credentials.md.sample)")
+    whereami_sec = check_whereami_security(root_dir)
+    for issue in whereami_sec.get("issues", []):
+        print(f"[HANDOFF NOTICE] {issue}")
+
+    print(f"[COMPACTOR] Target: {guides_dir.name}/ + whereami.md + .whereami/")
+    if seeded_files:
+        print(f"  Seeded (missing): {', '.join(seeded_files)}")
+    if updated_files:
+        print(f"  Refreshed (--refresh): {', '.join(updated_files)}")
+    if skipped_files:
+        print(f"  Skipped (existing preserved for agent update): {', '.join(skipped_files)}")
+    for action in ("created", "injected", "refreshed", "skipped"):
+        if router_results.get(action):
+            print(f"  Agent Routers ({action}): {', '.join(router_results[action])}")
+
+    if skipped_files:
+        print_report(
+            git_info,
+            modified_nodes,
+            dir_summary,
+            manifests,
+            catalog,
+            grouped_catalog,
+            cred_catalog=cred_catalog,
+            leaks=post_leaks,
+            guides_inventory=discover_guide_files(guides_dir),
+            gotchas_counts=gotchas_counts,
+            workflow_count=workflow_count,
+            playbook_count=playbook_count,
+            solutions_counts=solutions_counts,
+            whereami_status={
+                "whereami": (root_dir / "whereami.md").exists(),
+                "history": (root_dir / ".whereami" / "whereami_history.md").exists(),
+            },
+        )
 
 
 if __name__ == "__main__":

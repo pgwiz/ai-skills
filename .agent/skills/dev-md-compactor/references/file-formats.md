@@ -511,5 +511,53 @@ _Spawned dynamically when MCP tool integrations accumulate recurring patterns or
 - **Safe Invocation Recipe**: Working JSON invocation arguments.
 ```
 
+---
+
+## `whereami.md` (Project Root)
+
+```markdown
+# Where Am I? — Live Agent Handoff & Session GPS (`whereami.md`)
+
+## 1. Current Position (Where We Are Now)
+- **Active Branch**: `<branch>`
+- **HEAD Commit**: `<short-hash>` — `<message>`
+- **Current Goal / Task**: `<concise description>`
+- **Status**: `In Progress`
+- **Resume Next (Exact Next Step)**:
+  1. `<next concrete file/action>`
+
+## 2. Memory & Directory Structure Map
+- `.whereami/whereami_history.md` — Past completed sessions with files changed
+- `dev_com_agent.md` / `dev_md_guides/` — Living documentation guides
+- `.agent/` — Quick-session memory (if `agent-memory` is active)
+
+## 3. Detailed Current Session
+### Session Timeline & Key Notes
+- `<detailed findings and progress — NO raw diffs, NO command dumps>`
+
+### Files Changed This Session
+- `path/to/file.ext#symbol` — `<what changed>`
+
+### Gotchas Checkpoint (Update Before Handoff)
+- [ ] Errors/quirks logged in `dev_md_guides/gotchas.md` (or `.agent/WARNINGS.md`)
+```
+
+---
+
+## `.whereami/whereami_history.md`
+
+```markdown
+# Session History Archive (`.whereami/whereami_history.md`)
+
+## [YYYY-MM-DD HH:MM UTC] — Session: <Short Title> (Branch: `<branch>`)
+- **Status**: `Completed` | `Handed Off`
+- **Goal**: `<what was targeted>`
+- **Outcome**: `<what was achieved>`
+- **Files Changed**:
+  - `path/to/file.ext#symbol` — `<summary>`
+- **Gotchas / Decisions Linked**:
+  - `dev_md_guides/gotchas.md#GOTCHA-XXX` (or `None`)
+```
+
 
 

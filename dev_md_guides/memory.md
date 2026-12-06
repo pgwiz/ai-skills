@@ -34,6 +34,14 @@ _Durable knowledge — decisions, gotchas, conventions. Not a log._
 - **Consequences**: Zero accidental credential leakage into git; proactive detection of unredacted keys; strict human-in-the-loop gate before any intentional secret commit.
 - **Rejected Alternatives**: Embedding secrets in `.env` without centralized markdown schema (lacks agent schema awareness); allowing automatic committing of credentials on user prompt without warnings (rejected due to extreme security risk).
 
+### ADR-0005: Cross-Agent Live Handoff (`whereami.md` + `.whereami/`) & Non-Destructive Compactor Default
+- **Date**: 2026-12-06
+- **Status**: ACCEPTED
+- **Context**: Jumping between different AI coding agents (Antigravity, Claude Code, Copilot, Codex, Cursor, Windsurf, Cline) caused session continuity loss because each runtime reads its own instruction file (`GEMINI.md`, `CLAUDE.md`, `AGENTS.md`, etc.) and automated `run_compactor.py` runs overwrote existing agent-curated guides (`branch.md`, `structure.md`, `changelog.md`).
+- **Decision**: Establish root `whereami.md` (unbounded live GPS, directory map, exact next steps, and active session files changed — no raw diffs or command dumps) paired with `.whereami/whereami_history.md` for rotated completed sessions. Connect any agent runtime via thin managed `<!-- WHEREAMI:START -->...<!-- WHEREAMI:END -->` router blocks without overwriting custom rules. Ignore `whereami.md` and `.whereami/` in `.gitignore` by default (secret-scanned; commit only on explicit user confirmation). Update `run_compactor.py` to skip existing files by default so agents update guides qualitatively, reserving script regeneration for `--refresh`.
+- **Consequences**: Seamless cross-agent session resume; zero accidental WIP handoff commits; zero script clobbering of qualitative agent edits.
+- **Rejected Alternatives**: OS symlinks (fragile on Windows without Developer Mode); truncating active session details inside `whereami.md` instead of rotating to `.whereami/whereami_history.md`.
+
 ## Gotchas
 - On Windows PowerShell, output encoding for git commands must use UTF-8 with error replacement to prevent character encoding crashes with non-ASCII commit logs.
 - In secret leak scanning, never check multi-line context windows for common English words like "example" or "sample" to determine placeholder status. Real secrets placed near example headers will silently bypass detection; mock validation must inspect the secret token value and immediate delimiter syntax directly.

@@ -5,7 +5,9 @@ Agent memory, context compaction, and living documentation skills for Google Ant
 ## Available Skills
 
 ### 1. `dev-md-compactor`
-A specialized context compactor and living documentation engine. Transforms conversational context, AST code changes, git worktrees, and dependency graphs into persistent repository guides within `dev_md_guides/` orchestrated by a root router:
+A specialized context compactor and living documentation engine. Transforms conversational context, AST code changes, git worktrees, and dependency graphs into persistent repository guides within `dev_md_guides/` orchestrated by a root router and cross-agent handoff GPS:
+- `whereami.md` & `.whereami/whereami_history.md` — Live cross-agent handoff GPS showing current position, memory directory map, exact next steps, and unbounded active-session file tracking (no raw diffs/commands), with completed sessions rotated to `.whereami/whereami_history.md`. Gitignored by default and secret-scanned before any user-confirmed commit.
+- **Cross-Agent Entry Routers** (`AGENTS.md`, `GEMINI.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, Cursor/Windsurf/Cline rules) — Thin symlink-like managed blocks (`<!-- WHEREAMI:START -->...<!-- WHEREAMI:END -->`) so any agent you jump to immediately reads `whereami.md`.
 - `dev_com_agent.md` — Universal root entry point and context router enforcing progressive disclosure and inviolable ground rules.
 - `agent.md` — Master summary index, dynamic topic catalog, and auto-generated structural documentation inventory.
 - `branch.md` — Active branch, upstream divergence, and uncommitted diff surface.
@@ -76,7 +78,7 @@ See [install/INSTALL.md](install/INSTALL.md) for curl, PowerShell, and manual in
 - **Explicit Command:** Run `/compact-docs` in chat.
 - **Natural Language:** Ask the agent to `"compact memory"`, `"save our progress"`, `"update dev guides"`, or `"write changelog"`.
 - **Proactive Execution:** Agents configured with `GEMINI.md` or `AGENTS.md` automatically trigger compaction at task-completion boundaries before context resets.
-- **Standalone CLI:** You can also run the deterministic compactor script directly from terminal:
+- **Standalone CLI:** You can also run the deterministic compactor script directly from terminal (skips existing files by default so agent edits are preserved; pass `--refresh` to regenerate auto-derived files or `--agents all` to emit every agent router):
   ```bash
   python dev-md-compactor/scripts/run_compactor.py
   ```

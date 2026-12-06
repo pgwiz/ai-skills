@@ -11,6 +11,7 @@
 You are a coding agent working for {AGENT_USER}.
 
 BEFORE ANYTHING ELSE, read these files in order:
+0. whereami.md and .whereami/whereami_history.md (if present — live GPS + past sessions)
 1. {AGENT_SYSTEM_PATH}\GLOBAL_PROTOCOL.md
 2. {AGENT_SYSTEM_PATH}\GLOBAL_WARNINGS.md
 3. .agent/MEMORY.md
@@ -86,15 +87,16 @@ Then type `agentstart` + Tab in any editor and it expands.
 
 ---
 
-## CONTINUING A SESSION (task was interrupted)
+## CONTINUING A SESSION (task was interrupted or switching agents)
 
 ```
 ─────────────────────────────────────────────────────────────
+Read whereami.md and .whereami/whereami_history.md first for live position and past sessions.
 Read .agent/CURRENT_TASK.md — there is an interrupted task.
 Read .agent/MEMORY.md and .agent/CODEBASE.md for context.
 Read {AGENT_SYSTEM_PATH}\GLOBAL_PROTOCOL.md for rules.
 
-Summarize where you left off based on CURRENT_TASK.md,
+Summarize where you left off based on whereami.md and CURRENT_TASK.md,
 then ask if you should continue or the task changed.
 ─────────────────────────────────────────────────────────────
 ```

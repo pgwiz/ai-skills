@@ -967,6 +967,131 @@ class TestInstallerScripts(unittest.TestCase):
         self.assertIn("ANTI-HALLUCINATION", mem_skill_content)
         self.assertIn("NOT FOUND", mem_skill_content)
 
+    def test_whereami_seeding_preservation_and_gitignore(self):
+        templates_dir = Path(__file__).resolve().parent.parent / "dev-md-compactor" / "templates"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root_dir = Path(tmpdir)
+            (root_dir / ".git").mkdir()
+
+            created, skipped = run_compactor.seed_whereami_files(root_dir, templates_dir=templates_dir)
+            self.assertEqual(set(created), {"whereami.md", ".whereami/whereami_history.md"})
+            self.assertEqual(skipped, [])
+            self.assertTrue((root_dir / "whereami.md").exists())
+            self.assertTrue((root_dir / ".whereami" / "whereami_history.md").exists())
+
+            gitignore_text = (root_dir / ".gitignore").read_text(encoding="utf-8")
+            self.assertIn("/whereami.md", gitignore_text)
+            self.assertIn("/.whereami/", gitignore_text)
+
+            # Custom user edits must never be overwritten on subsequent runs
+            custom_whereami = "# Custom GPS\nActive Task: Keep me intact\n"
+            custom_history = "# Custom History\nSession 1\n"
+            (root_dir / "whereami.md").write_text(custom_whereami, encoding="utf-8")
+            (root_dir / ".whereami" / "whereami_history.md").write_text(custom_history, encoding="utf-8")
+
+            created2, skipped2 = run_compactor.seed_whereami_files(root_dir, templates_dir=templates_dir)
+            self.assertEqual(created2, [])
+            self.assertEqual(set(skipped2), {"whereami.md", ".whereami/whereami_history.md"})
+            self.assertEqual((root_dir / "whereami.md").read_text(encoding="utf-8"), custom_whereami)
+            self.assertEqual((root_dir / ".whereami" / "whereami_history.md").read_text(encoding="utf-8"), custom_history)
+
+    def test_sync_agent_routers_auto_all_and_non_destructive_injection(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root_dir = Path(tmpdir)
+            fake_home = Path(tmpdir) / "fake_home"
+            fake_home.mkdir()
+            (fake_home / ".gemini").mkdir()
+
+            # Pre-existing GEMINI.md with custom project rules
+            (root_dir / "GEMINI.md").write_text("# My Custom Gemini Rules\n- Keep custom rule\n", encoding="utf-8")
+
+            res = run_compactor.sync_agent_routers(root_dir, agents_mode="auto", refresh=False, home_dir=fake_home)
+            self.assertIn("AGENTS.md", res["created"])
+            self.assertIn("GEMINI.md", res["injected"])
+            self.assertNotIn("CLAUDE.md", res["created"])
+
+            gemini_text = (root_dir / "GEMINI.md").read_text(encoding="utf-8")
+            self.assertIn("# My Custom Gemini Rules", gemini_text)
+            self.assertIn("- Keep custom rule", gemini_text)
+            self.assertIn(run_compactor.WHEREAMI_START, gemini_text)
+            self.assertIn("whereami.md", gemini_text)
+
+            # Subsequent run without refresh skips existing routers
+            res2 = run_compactor.sync_agent_routers(root_dir, agents_mode="auto", refresh=False, home_dir=fake_home)
+            self.assertIn("AGENTS.md", res2["skipped"])
+            self.assertIn("GEMINI.md", res2["skipped"])
+
+            # Mode "all" creates every supported router
+            res_all = run_compactor.sync_agent_routers(root_dir, agents_mode="all", refresh=False, home_dir=fake_home)
+            self.assertIn("CLAUDE.md", res_all["created"])
+            self.assertIn(".github/copilot-instructions.md", res_all["created"])
+            self.assertIn(".cursor/rules/whereami.mdc", res_all["created"])
+            self.assertIn(".windsurfrules", res_all["created"])
+            self.assertIn(".clinerules", res_all["created"])
+
+    def test_scan_whereami_for_secrets_detection(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root_dir = Path(tmpdir)
+            (root_dir / ".whereami").mkdir()
+            (root_dir / "whereami.md").write_text(
+                "# Where Am I\nToken: " + "g" + "hp_1234567890abcdefghijklmnopqrstuvwxyz\n",
+                encoding="utf-8",
+            )
+            (root_dir / ".whereami" / "whereami_history.md").write_text(
+                "# History\nClean session summary.\n",
+                encoding="utf-8",
+            )
+            leaks = run_compactor.scan_whereami_for_secrets(root_dir)
+            self.assertIn("whereami.md", leaks)
+            self.assertNotIn(".whereami/whereami_history.md", leaks)
+
+    def test_main_skips_existing_by_default_and_refreshes_with_flag(self):
+        script_path = Path(__file__).resolve().parent.parent / "dev-md-compactor" / "scripts" / "run_compactor.py"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root_dir = Path(tmpdir)
+            (root_dir / "src").mkdir()
+            (root_dir / "src" / "main.py").write_text("def run():\n    return 1\n", encoding="utf-8")
+
+            # First run seeds everything
+            res1 = subprocess.run(
+                [sys.executable, str(script_path), "--root", str(root_dir), "--agents", "none"],
+                capture_output=True, text=True, errors="replace",
+            )
+            self.assertEqual(res1.returncode, 0, res1.stderr)
+
+            guides_dir = root_dir / "dev_md_guides"
+            custom_branch = "# Custom Branch Notes\nAgent-maintained status\n"
+            custom_structure = "# Custom Structure\nAgent-maintained architecture\n"
+            custom_changelog = "# Session Operational Changelog\n_Custom agent entry_\n"
+            custom_whereami = "# Where Am I\nAgent-maintained active state\n"
+
+            (guides_dir / "branch.md").write_text(custom_branch, encoding="utf-8")
+            (guides_dir / "structure.md").write_text(custom_structure, encoding="utf-8")
+            (guides_dir / "changelog.md").write_text(custom_changelog, encoding="utf-8")
+            (root_dir / "whereami.md").write_text(custom_whereami, encoding="utf-8")
+
+            # Second run WITHOUT --refresh must skip and preserve all existing files
+            res2 = subprocess.run(
+                [sys.executable, str(script_path), "--root", str(root_dir), "--agents", "none"],
+                capture_output=True, text=True, errors="replace",
+            )
+            self.assertEqual(res2.returncode, 0, res2.stderr)
+            self.assertIn("Skipped (existing preserved for agent update)", res2.stdout)
+            self.assertEqual((guides_dir / "branch.md").read_text(encoding="utf-8"), custom_branch)
+            self.assertEqual((guides_dir / "structure.md").read_text(encoding="utf-8"), custom_structure)
+            self.assertEqual((guides_dir / "changelog.md").read_text(encoding="utf-8"), custom_changelog)
+            self.assertEqual((root_dir / "whereami.md").read_text(encoding="utf-8"), custom_whereami)
+
+            # Third run WITH --refresh regenerates branch/structure/changelog while still preserving whereami.md
+            res3 = subprocess.run(
+                [sys.executable, str(script_path), "--root", str(root_dir), "--agents", "none", "--refresh"],
+                capture_output=True, text=True, errors="replace",
+            )
+            self.assertEqual(res3.returncode, 0, res3.stderr)
+            self.assertIn("# Branch State & Worktree Topology", (guides_dir / "branch.md").read_text(encoding="utf-8"))
+            self.assertIn("# Codebase Architecture", (guides_dir / "structure.md").read_text(encoding="utf-8"))
+            self.assertEqual((root_dir / "whereami.md").read_text(encoding="utf-8"), custom_whereami)
+
 
 if __name__ == "__main__":
     unittest.main()

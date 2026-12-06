@@ -1,5 +1,5 @@
 # Codebase Architecture & Directory Dependency Graph
-_Last regenerated: 2026-10-14 17:15:54 UTC by dev-md-compactor_
+_Last regenerated: 2026-12-06 08:08:07 UTC by dev-md-compactor_
 
 ## Project Manifests & Build Tools
 - *(No standard build manifests detected at root)*
@@ -23,7 +23,7 @@ _Last regenerated: 2026-10-14 17:15:54 UTC by dev-md-compactor_
 - **Discovered Module Dependencies**: `argparse, ast, datetime, os, pathlib, re, subprocess, sys`
 
 ### `dev-md-compactor/templates/`
-- **Files (18)**: `agent.md, branch.md, changelog.md, commands.md, credentials.md, credentials.md.sample, dev_com_agent.md, directory.md` (+10 more)
+- **Files (20)**: `agent.md, branch.md, changelog.md, commands.md, credentials.md, credentials.md.sample, dev_com_agent.md, directory.md` (+12 more)
 
 ### `install/`
 - **Files (3)**: `INSTALL.md, install.ps1, install.sh`
@@ -32,7 +32,7 @@ _Last regenerated: 2026-10-14 17:15:54 UTC by dev-md-compactor_
 - **Files (2)**: `Agent Memory Compaction Research.docx, Agent Memory Compaction Research.md`
 
 ### `root/`
-- **Files (8)**: `CODE_OF_CONDUCT.md, GEMINI.md, INSTALL_PLAN_v2.md, MARKETPLACE.md, README.md, SECURITY.md, dev_com_agent.md, verification_request.md`
+- **Files (10)**: `AGENTS.md, CODE_OF_CONDUCT.md, GEMINI.md, INSTALL_PLAN_v2.md, MARKETPLACE.md, README.md, SECURITY.md, dev_com_agent.md` (+2 more)
 
 ### `tests/`
 - **Files (1)**: `test_compactor.py`

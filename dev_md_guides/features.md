@@ -2,6 +2,7 @@
 _Last updated: 2026-09-09_
 
 ## Done
+- **Live Agent Handoff GPS & Session History (`whereami.md` & `.whereami/`)** — Cross-agent handoff hub at project root (`whereami.md`) + rotated session archive (`.whereami/whereami_history.md`), synced via thin symlink-like router blocks (`AGENTS.md`, `GEMINI.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, Cursor/Windsurf/Cline rules) and non-destructive skip-existing `run_compactor.py` defaults. Location: `dev-md-compactor/`, `agent-memory/`, `dev_com_agent.md`.
 - **Comprehensive Agent Knowledge Architecture** — Root router (`dev_com_agent.md`), master summary & progressive disclosure index (`agent.md`), categorized error tracking (`gotchas.md`), procedural execution recipes (`flow.md`), dynamic topic guides (`commands.md`, `mcp.md`), and Conversational Reflection Protocol. Location: `dev_com_agent.md`, `dev_md_guides/`, `dev-md-compactor/`.
 - **`dev-md-compactor` Agent Skill** — AST-aware deterministic context compactor maintaining `dev_md_guides/` (branch.md, features.md, structure.md, memory.md, changelog.md, directory.md.sample, credentials.md.sample). Location: `dev-md-compactor/`.
 - **Zero-Hardcoded Directory Catalog (`directory.md` & `directory.md.sample`)** — Centralized environment, servers, frontend/backend links catalog; gitignored local file with tracked sanitized sample deployed to GitHub. Location: `dev-md-compactor/templates/`, `dev_md_guides/directory.md.sample`.
